@@ -1,18 +1,22 @@
+from abc import ABC
 from typing import Any, Dict, List, Optional
 
+from src.base_entity import BaseEntity
+from src.base_product import BaseProduct
+from src.mixin import CreationMixin
 
-class Product:
-    __slots__ = ("name", "description", "__price", "stock")
 
+class Product(CreationMixin, BaseProduct, ABC):
     def __init__(self, name: str, description: str, price: float, stock: int) -> None:
+        super().__init__(name, description, price, stock)
         self.name = name
         self.description = description
-        self.__price = price
+        self._price = price
         self.stock = stock
 
     @property
     def price(self) -> float:
-        return self.__price
+        return self._price
 
     @price.setter
     def price(self, new_price: float) -> None:
@@ -20,30 +24,24 @@ class Product:
             print("Цена не должна быть нулевая или отрицательная")
             return
 
-        if new_price < self.__price:
-            response = (
-                input(
-                    f"Цена понижается с {self.__price} до {new_price}. "
-                    f"Подтвердить (y/n)? "
-                )
-                .strip()
-                .lower()
-            )
+        if new_price < self._price:
+            response = input(
+                f"Цена понижается с {self._price} до {new_price}. "
+                f"Подтвердить (y/n)? "
+            ).strip().lower()
             if response != "y":
                 print("Изменение цены отменено.")
                 return
 
-        self.__price = new_price
+        self._price = new_price
 
     def __str__(self) -> str:
-        return f"{self.name}, {self.__price:.2f} руб. Остаток: {self.stock} шт."
+        return f"{self.name}, {self._price:.2f} руб. Остаток: {self.stock} шт."
 
     def __add__(self, other: "Product") -> float:
         if type(self) is not type(other):
-            raise TypeError(
-                "Складывать можно только товары одного класса"
-            )
-        return (self.__price * self.stock) + (other.__price * other.stock)
+            raise TypeError("Складывать можно только товары одного класса")
+        return (self._price * self.stock) + (other._price * other.stock)
 
     @classmethod
     def new_product(
@@ -57,14 +55,12 @@ class Product:
             price=float(data["price"]),
             stock=int(data["stock"]),
         )
-
         if products is not None:
             for p in products:
                 if p.name == new.name:
                     p.stock += new.stock
                     p.price = new.price
                     return p
-
         return new
 
 
@@ -117,8 +113,6 @@ class LawnGrass(Product):
 
 
 class ProductIterator:
-    """Итератор для перебора товаров категории."""
-
     def __init__(self, category: "Category") -> None:
         self._products = list(category.products)
         self._index = 0
@@ -134,7 +128,7 @@ class ProductIterator:
         return item
 
 
-class Category:
+class Category(BaseEntity):
     product_count: int = 0
     category_count: int = 0
 
@@ -144,10 +138,8 @@ class Category:
         description: str,
         products: Optional[List[Product]] = None,
     ) -> None:
-        self.name = name
-        self.description = description
+        super().__init__(name, description)
         self.__products: List[Product] = products if products is not None else []
-
         Category.category_count += 1
 
     def add_product(self, product: Product) -> None:
