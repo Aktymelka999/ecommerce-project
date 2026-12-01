@@ -1,6 +1,5 @@
-
-
 from src.base_entity import BaseEntity
+from src.custom_exceptions import ZeroQuantityProductError
 from src.models import Product
 
 
@@ -14,13 +13,21 @@ class Order(BaseEntity):
         product: Product,
         quantity: int,
     ) -> None:
-        if not isinstance(product, Product):
-            raise TypeError(
-                "В заказе может быть только объект класса Product "
-                "и его наследников"
-            )
-        if quantity <= 0:
-            raise ValueError("Количество товара должно быть больше нуля")
+        try:
+            if not isinstance(product, Product):
+                raise TypeError(
+                    "В заказе может быть только объект класса Product "
+                    "и его наследников"
+                )
+            if quantity <= 0:
+                raise ZeroQuantityProductError()
+        except ZeroQuantityProductError as e:
+            print(f"Ошибка: {e}")
+            raise
+        else:
+            print("Товар добавлен")
+        finally:
+            print("Обработка добавления товара завершена")
 
         super().__init__(name, description)
         self.product = product
