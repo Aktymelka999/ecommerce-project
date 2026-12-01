@@ -23,7 +23,8 @@ class Product:
         if new_price < self.__price:
             response = (
                 input(
-                    f"Цена понижается с {self.__price} до {new_price}. Подтвердить (y/n)? "
+                    f"Цена понижается с {self.__price} до {new_price}. "
+                    f"Подтвердить (y/n)? "
                 )
                 .strip()
                 .lower()
@@ -38,8 +39,10 @@ class Product:
         return f"{self.name}, {self.__price:.2f} руб. Остаток: {self.stock} шт."
 
     def __add__(self, other: "Product") -> float:
-        if not isinstance(other, Product):
-            raise TypeError("Можно складывать только объекты Product")
+        if type(self) is not type(other):
+            raise TypeError(
+                "Складывать можно только товары одного класса"
+            )
         return (self.__price * self.stock) + (other.__price * other.stock)
 
     @classmethod
@@ -63,6 +66,54 @@ class Product:
                     return p
 
         return new
+
+
+class Smartphone(Product):
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        price: float,
+        stock: int,
+        efficiency: str,
+        model: str,
+        memory: int,
+        color: str,
+    ) -> None:
+        super().__init__(name, description, price, stock)
+        self.efficiency = efficiency
+        self.model = model
+        self.memory = memory
+        self.color = color
+
+    def __str__(self) -> str:
+        return (
+            f"{self.model} ({self.name}), "
+            f"{self.price:.2f} руб. Остаток: {self.stock} шт."
+        )
+
+
+class LawnGrass(Product):
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        price: float,
+        stock: int,
+        country: str,
+        germination_period: int,
+        color: str,
+    ) -> None:
+        super().__init__(name, description, price, stock)
+        self.country = country
+        self.germination_period = germination_period
+        self.color = color
+
+    def __str__(self) -> str:
+        return (
+            f"{self.name} ({self.country}), "
+            f"{self.price:.2f} руб. Остаток: {self.stock} шт."
+        )
 
 
 class ProductIterator:
@@ -100,6 +151,11 @@ class Category:
         Category.category_count += 1
 
     def add_product(self, product: Product) -> None:
+        if not isinstance(product, Product):
+            raise TypeError(
+                "В категорию можно добавлять только объекты класса "
+                "Product и его наследников"
+            )
         self.__products.append(product)
         Category.product_count += 1
 

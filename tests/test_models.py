@@ -1,6 +1,12 @@
 import pytest
 
-from src.models import Category, Product, ProductIterator
+from src.models import (
+    Category,
+    LawnGrass,
+    Product,
+    ProductIterator,
+    Smartphone,
+)
 
 
 class TestProduct:
@@ -213,3 +219,105 @@ class TestProductIterator:
         list(iterator)
 
         assert len(cat.products) == 2
+
+
+@pytest.fixture
+def smartphone() -> Smartphone:
+    return Smartphone(
+        "iPhone 15 Pro", "Флагман Apple", 99999.0, 5,
+        efficiency="A17 Pro", model="iPhone 15 Pro", memory=256, color="черный",
+    )
+
+
+@pytest.fixture
+def smartphone2() -> Smartphone:
+    return Smartphone(
+        "Galaxy S24", "Флагман Samsung", 79999.0, 3,
+        efficiency="Snapdragon 8 Gen 3", model="Galaxy S24", memory=256, color="белый",
+    )
+
+
+@pytest.fixture
+def lawn_grass() -> LawnGrass:
+    return LawnGrass(
+        "Газонная трава", "Универсальный газон", 500.0, 10,
+        country="Россия", germination_period=14, color="зелёный",
+    )
+
+
+@pytest.fixture
+def category() -> Category:
+    return Category("Смартфоны", "Мобильные телефоны")
+
+
+def test_smartphone_inheritance(smartphone):
+    assert isinstance(smartphone, Product)
+
+
+def test_lawn_grass_inheritance(lawn_grass):
+    assert isinstance(lawn_grass, Product)
+
+
+def test_smartphone_attributes(smartphone):
+    assert smartphone.efficiency == "A17 Pro"
+    assert smartphone.model == "iPhone 15 Pro"
+    assert smartphone.memory == 256
+    assert smartphone.color == "черный"
+
+
+def test_lawn_grass_attributes(lawn_grass):
+    assert lawn_grass.country == "Россия"
+    assert lawn_grass.germination_period == 14
+    assert lawn_grass.color == "зелёный"
+
+
+#
+
+
+def test_add_same_class_products(smartphone, smartphone2):
+    # 99999 * 5 + 79999 * 3 = 739992.0
+    assert smartphone + smartphone2 == 739992.0
+
+
+def test_add_same_grass(lawn_grass):
+    grass2 = LawnGrass(
+        "Газон", "Спортивный", 300.0, 4,
+        country="Германия", germination_period=10, color="тёмно-зелёный",
+    )
+    assert lawn_grass + grass2 == 500.0 * 10 + 300.0 * 4
+
+
+def test_add_different_classes_raises(smartphone, lawn_grass):
+    with pytest.raises(TypeError):
+        smartphone + lawn_grass
+
+
+def test_add_child_with_parent_raises(smartphone):
+    simple_product = Product("Яблоко", "Просто продукт", 100.0, 2)
+    with pytest.raises(TypeError):
+        smartphone + simple_product
+
+
+#
+
+
+def test_add_product_to_category(category, smartphone):
+    category.add_product(smartphone)
+    assert smartphone in category.products
+    assert Category.product_count == category.product_count
+
+
+def test_add_child_classes_to_category(category, smartphone, lawn_grass):
+    category.add_product(smartphone)
+    category.add_product(lawn_grass)
+    assert len(category.products) == 2
+
+
+def test_add_non_product_raises(category):
+    with pytest.raises(TypeError):
+        category.add_product("строка")
+
+
+def test_add_none_raises(category):
+    with pytest.raises(TypeError):
+        category.add_product(None)
