@@ -1,12 +1,10 @@
+
 import pytest
 
-from src.models import (
-    Category,
-    LawnGrass,
-    Product,
-    ProductIterator,
-    Smartphone,
-)
+from src.base_entity import BaseEntity
+from src.base_product import BaseProduct
+from src.models import Category, LawnGrass, Product, ProductIterator, Smartphone
+from src.order import Order
 
 
 class TestProduct:
@@ -321,3 +319,89 @@ def test_add_non_product_raises(category):
 def test_add_none_raises(category):
     with pytest.raises(TypeError):
         category.add_product(None)
+
+
+def test_base_product_is_abstract():
+    """Абстрактный класс нельзя создать напрямую."""
+    with pytest.raises(TypeError):
+        BaseProduct("x", "y", 1, 1)
+
+
+def test_inheritance_chain():
+    """Проверка цепочки наследования."""
+    assert issubclass(Product, BaseProduct)
+    assert issubclass(Smartphone, Product)
+    assert issubclass(LawnGrass, Product)
+
+
+def test_mixin_prints_creation_info(capsys):
+    """Миксин печатает класс и параметры при создании."""
+    Product("Продукт1", "Описание продукта", 1200, 10)
+    captured = capsys.readouterr()
+    assert "Product('Продукт1', 'Описание продукта', 1200, 10)" in captured.out
+
+
+def test_mixin_repr():
+    """__repr__ возвращает строку вида Класс(параметры)."""
+    product = Product("Тест", "Описание", 100, 5)
+    assert repr(product) == "Product('Тест', 'Описание', 100, 5)"
+
+
+def test_mixin_prints_for_smartphone(capsys):
+    """Для наследника миксин печатает имя его класса."""
+    Smartphone("iPhone", "флагман", 210000, 8,
+               "A17 Pro", "15 Pro", 256, "титан")
+    captured = capsys.readouterr()
+    assert captured.out.startswith("Smartphone(")
+    assert "'iPhone'" in captured.out and "210000" in captured.out
+
+
+def test_order_creation():
+    product = Product("Тест", "Описание", 100, 5)
+    order = Order("Заказ 1", "Покупка теста", product, 3)
+    assert order.product is product
+    assert order.quantity == 3
+    assert order.total_cost == 300
+
+
+def test_order_total_cost_recalculates():
+    product = Product("Тест", "Описание", 100, 5)
+    order = Order("Заказ 1", "Покупка", product, 2)
+    assert order.total_cost == 200
+    product.price = 150
+    assert order.total_cost == 300
+
+
+def test_order_str():
+    product = Product("Тест", "Описание", 100, 5)
+    order = Order("Заказ 1", "Покупка", product, 2)
+    assert "Тест" in str(order)
+    assert "200.00 руб." in str(order)
+
+
+def test_order_rejects_non_product():
+    with pytest.raises(TypeError):
+        Order("Заказ 1", "Покупка", "не товар", 2)
+
+
+def test_order_rejects_zero_quantity():
+    product = Product("Тест", "Описание", 100, 5)
+    with pytest.raises(ValueError):
+        Order("Заказ 1", "Покупка", product, 0)
+
+
+def test_order_accepts_inherited_products():
+    phone = Smartphone("iPhone", "флагман", 210000, 8,
+                       "A17 Pro", "15 Pro", 256, "титан")
+    order = Order("Заказ телефона", "Покупка", phone, 1)
+    assert order.total_cost == 210000
+
+
+def test_category_is_base_entity():
+    assert issubclass(Category, BaseEntity)
+    assert issubclass(Order, BaseEntity)
+
+
+def test_base_entity_is_abstract():
+    with pytest.raises(TypeError):
+        BaseEntity("имя", "описание")
