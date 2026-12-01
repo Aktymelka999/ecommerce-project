@@ -1,8 +1,8 @@
-
 import pytest
 
 from src.base_entity import BaseEntity
 from src.base_product import BaseProduct
+from src.custom_exceptions import ZeroQuantityProductError
 from src.models import Category, LawnGrass, Product, ProductIterator, Smartphone
 from src.order import Order
 
@@ -48,8 +48,8 @@ class TestProduct:
         assert str(p) == "Samsung Galaxy S23 Ultra, 180000.00 руб. Остаток: 5 шт."
 
     def test_product_str_zero_stock(self):
-        p = Product("Пустой товар", "Нет в наличии", 500.0, 0)
-        assert str(p) == "Пустой товар, 500.00 руб. Остаток: 0 шт."
+        with pytest.raises(ValueError, match="Товар с нулевым количеством не может быть добавлен"):
+            Product("Пустой товар", "Нет в наличии", 500.0, 0)
 
     def test_product_str_large_values(self):
         p = Product("Дорогой товар", "Описание", 99999999.0, 1000000)
@@ -63,14 +63,12 @@ class TestProduct:
         assert a + b == 1400.0
 
     def test_product_add_zero_stock(self):
-        a = Product("Товар A", "Описание", 100.0, 0)
-        b = Product("Товар B", "Описание", 200.0, 5)
-        assert a + b == 1000.0
+        with pytest.raises(ValueError, match="Товар с нулевым количеством не может быть добавлен"):
+            Product("Товар A", "Описание", 100.0, 0)
 
     def test_product_add_both_zero_stock(self):
-        a = Product("Товар A", "Описание", 100.0, 0)
-        b = Product("Товар B", "Описание", 200.0, 0)
-        assert a + b == 0.0
+        with pytest.raises(ValueError, match="Товар с нулевым количеством не может быть добавлен"):
+            Product("Товар B", "Описание", 200.0, 0)
 
     def test_product_add_type_error(self):
         a = Product("Товар A", "Описание", 100.0, 10)
@@ -269,9 +267,6 @@ def test_lawn_grass_attributes(lawn_grass):
     assert lawn_grass.color == "зелёный"
 
 
-#
-
-
 def test_add_same_class_products(smartphone, smartphone2):
     # 99999 * 5 + 79999 * 3 = 739992.0
     assert smartphone + smartphone2 == 739992.0
@@ -294,9 +289,6 @@ def test_add_child_with_parent_raises(smartphone):
     simple_product = Product("Яблоко", "Просто продукт", 100.0, 2)
     with pytest.raises(TypeError):
         smartphone + simple_product
-
-
-#
 
 
 def test_add_product_to_category(category, smartphone):
@@ -405,3 +397,93 @@ def test_category_is_base_entity():
 def test_base_entity_is_abstract():
     with pytest.raises(TypeError):
         BaseEntity("имя", "описание")
+
+
+def test_product_zero_stock_raises_value_error():
+    with pytest.raises(ValueError, match="Товар с нулевым количеством не может быть добавлен"):
+        Product("Тест", "Описание", 100, 0)
+
+
+def test_product_zero_stock_does_not_increment_count():
+    count_before = Category.product_count
+    with pytest.raises(ValueError):
+        Product("Тест", "Описание", 100, 0)
+    assert Category.product_count == count_before
+
+
+def test_average_price_empty_category():
+    category = Category("Пустая", "Нет товаров")
+    assert category.average_price() == 0
+
+
+def test_average_price_single_product():
+    category = Category("Одна", "Один товар")
+    category.add_product(Product("Товар1", "Описание", 100, 5))
+    assert category.average_price() == 100
+
+
+def test_average_price_multiple_products():
+    category = Category("Много", "Несколько товаров")
+    category.add_product(Product("Товар1", "Описание", 100, 5))
+    category.add_product(Product("Товар2", "Описание", 200, 3))
+    assert category.average_price() == 150
+
+
+def test_average_price_ignores_stock():
+    category = Category("Проверка", "Разные остатки")
+    category.add_product(Product("Товар1", "Описание", 100, 10))
+    category.add_product(Product("Товар2", "Описание", 100, 1))
+    assert category.average_price() == 100
+
+
+def test_category_add_zero_stock_product(capsys):
+    product = Product("Тест", "Описание", 100, 5)
+    product.stock = 0
+    category = Category("К", "Описание")
+    count_before = Category.product_count
+
+    category.add_product(product)
+
+    captured = capsys.readouterr()
+    assert "Товар с нулевым количеством не может быть добавлен" in captured.out
+    assert "Обработка добавления товара завершена" in captured.out
+    assert "Товар добавлен" not in captured.out
+    assert Category.product_count == count_before
+    assert category.products == []
+
+
+def test_category_add_product_success_messages(capsys):
+    category = Category("К", "Описание")
+    category.add_product(Product("Тест", "Описание", 100, 5))
+    captured = capsys.readouterr()
+    assert "Товар добавлен" in captured.out
+    assert "Обработка добавления товара завершена" in captured.out
+
+
+def test_category_add_non_product_still_raises(capsys):
+    category = Category("К", "Описание")
+    with pytest.raises(TypeError):
+        category.add_product("не товар")
+    captured = capsys.readouterr()
+    assert "Обработка добавления товара завершена" in captured.out
+
+
+def test_order_zero_quantity_raises_custom_exception(capsys):
+    product = Product("Тест", "Описание", 100, 5)
+    with pytest.raises(ZeroQuantityProductError):
+        Order("З", "Описание", product, 0)
+    captured = capsys.readouterr()
+    assert "Товар с нулевым количеством не может быть добавлен" in captured.out
+    assert "Обработка добавления товара завершена" in captured.out
+
+
+def test_order_success_messages(capsys):
+    product = Product("Тест", "Описание", 100, 5)
+    Order("З", "Описание", product, 2)
+    captured = capsys.readouterr()
+    assert "Товар добавлен" in captured.out
+    assert "Обработка добавления товара завершена" in captured.out
+
+
+def test_custom_exception_is_value_error():
+    assert issubclass(ZeroQuantityProductError, ValueError)

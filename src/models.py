@@ -3,11 +3,14 @@ from typing import Any, Dict, List, Optional
 
 from src.base_entity import BaseEntity
 from src.base_product import BaseProduct
+from src.custom_exceptions import ZeroQuantityProductError
 from src.mixin import CreationMixin
 
 
 class Product(CreationMixin, BaseProduct, ABC):
     def __init__(self, name: str, description: str, price: float, stock: int) -> None:
+        if stock == 0:
+            raise ValueError("Товар с нулевым количеством не может быть добавлен")
         super().__init__(name, description, price, stock)
         self.name = name
         self.description = description
@@ -143,17 +146,38 @@ class Category(BaseEntity):
         Category.category_count += 1
 
     def add_product(self, product: Product) -> None:
-        if not isinstance(product, Product):
-            raise TypeError(
-                "В категорию можно добавлять только объекты класса "
-                "Product и его наследников"
-            )
-        self.__products.append(product)
-        Category.product_count += 1
+        try:
+            if not isinstance(product, Product):
+                raise TypeError(
+                    "В категорию можно добавлять только объекты класса "
+                    "Product и его наследников"
+                )
+            if product.stock == 0:
+                raise ZeroQuantityProductError()
+        except ZeroQuantityProductError as e:
+            print(f"Ошибка: {e}")
+        else:
+            self.__products.append(product)
+            Category.product_count += 1
+            print("Товар добавлен")
+        finally:
+            print("Обработка добавления товара завершена")
 
     @property
     def products(self) -> List[Product]:
         return list(self.__products)
+
+    def average_price(self) -> float:
+        """Средний ценник товаров в категории.
+
+        Если в категории нет товаров, деление на ноль перехватывается,
+        и метод возвращает 0.
+        """
+        total = sum(p.price for p in self.__products)
+        try:
+            return total / len(self.__products)
+        except ZeroDivisionError:
+            return 0
 
     def __str__(self) -> str:
         total_quantity = sum(p.stock for p in self.__products)
